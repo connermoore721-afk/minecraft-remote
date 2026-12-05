@@ -2,6 +2,7 @@ name: Build iOS app (unsigned .ipa)
 
 # Builds the iPhone app on a GitHub-hosted Mac and uploads an unsigned .ipa.
 # You then sign+install it with AltStore/Sideloadly (free Apple ID) — no Mac needed.
+# Path-robust: it auto-finds the iOS project no matter how the repo is nested.
 
 on:
   push: {}                # runs on every push, on any branch
@@ -10,42 +11,57 @@ on:
 jobs:
   build:
     runs-on: macos-latest
-    defaults:
-      run:
-        working-directory: ios
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate Xcode project
-        run: xcodegen generate
-
-      - name: Build (unsigned)
+      - name: Build unsigned IPA
         run: |
+          set -euo pipefail
+
+          echo "Looking for the iOS project (project.yml)…"
+          PROJ="$(find "$GITHUB_WORKSPACE" -path '*/ios/project.yml' | head -n1)"
+          if [ -z "$PROJ" ]; then PROJ="$(find "$GITHUB_WORKSPACE" -name project.yml | head -n1)"; fi
+          if [ -z "$PROJ" ]; then
+            echo "ERROR: project.yml not found anywhere in the repo."
+            echo "Make sure the ios/ folder (with project.yml and MinecraftRemote/) was uploaded."
+            exit 1
+          fi
+          IOS_DIR="$(dirname "$PROJ")"
+          echo "Using iOS project dir: $IOS_DIR"
+          cd "$IOS_DIR"
+
+          echo "::group::Install XcodeGen"
+          brew install xcodegen
+          echo "::endgroup::"
+
+          echo "::group::Generate Xcode project"
+          xcodegen generate
+          echo "::endgroup::"
+
+          echo "::group::Build (unsigned)"
           xcodebuild \
             -project MinecraftRemote.xcodeproj \
             -scheme MinecraftRemote \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
             build
+          echo "::endgroup::"
 
-      - name: Package .ipa
-        run: |
+          echo "::group::Package .ipa"
           cd build/Build/Products/Release-iphoneos
           mkdir -p Payload
           cp -R MinecraftRemote.app Payload/
-          zip -qr MinecraftRemote-unsigned.ipa Payload
+          zip -qr "$GITHUB_WORKSPACE/MinecraftRemote-unsigned.ipa" Payload
+          echo "::endgroup::"
+
+          echo "Built: MinecraftRemote-unsigned.ipa"
 
       - name: Upload .ipa artifact
         uses: actions/upload-artifact@v4
         with:
           name: MinecraftRemote-unsigned-ipa
-          path: ios/build/Build/Products/Release-iphoneos/MinecraftRemote-unsigned.ipa
+          path: MinecraftRemote-unsigned.ipa
           if-no-files-found: error
