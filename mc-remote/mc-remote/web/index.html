@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#102210" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MC Remote" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <title>Minecraft Remote</title>
+</head>
+<body>
+  <!-- ---------- Connect / settings screen ---------- -->
+  <section id="connect" class="screen connect hidden">
+    <div class="connect-card">
+      <div class="logo">⛏️</div>
+      <h1>Minecraft Remote</h1>
+      <p class="muted">Connect to your server's companion agent.</p>
+      <label>Agent address
+        <input id="in-url" type="url" inputmode="url" placeholder="https://your-tunnel.trycloudflare.com" />
+      </label>
+      <label>Access token
+        <input id="in-token" type="password" placeholder="paste the token from the agent console" />
+      </label>
+      <button id="btn-connect" class="btn btn-green big">Connect</button>
+      <p id="connect-msg" class="connect-msg"></p>
+    </div>
+  </section>
+
+  <!-- ---------- App ---------- -->
+  <main id="app" class="app hidden">
+
+    <!-- HOME -->
+    <section class="screen view" data-view="home">
+      <header class="topbar">
+        <div class="status-dot" id="home-dot"></div>
+        <h1 id="home-name">Server</h1>
+        <button class="icon-btn" data-goto="settings" title="Settings">⚙︎</button>
+      </header>
+
+      <div class="panel address-panel">
+        <div class="panel-label">Server address</div>
+        <div class="address" id="home-address">—</div>
+        <button class="copy-btn" id="copy-addr">copy</button>
+      </div>
+
+      <div class="panel players-panel">
+        <div id="player-rows" class="player-rows"></div>
+        <div class="server-line" id="server-line">server offline</div>
+      </div>
+
+      <div class="quickbar">
+        <button class="qbtn qbtn-green" id="q-day"><span class="qicon">☀️</span><span>Day</span></button>
+        <button class="qbtn qbtn-blue" id="q-night"><span class="qicon">🌙</span><span>Night</span></button>
+        <button class="qbtn qbtn-red" id="q-power"><span class="qicon">⏻</span><span id="q-power-label">Stop</span></button>
+      </div>
+
+      <div class="panel chips-panel">
+        <div class="panel-label">Time of day</div>
+        <div class="chips">
+          <button class="chip" data-time="0">Dawn</button>
+          <button class="chip" data-time="6000">Noon</button>
+          <button class="chip" data-time="12000">Dusk</button>
+          <button class="chip" data-time="18000">Midnight</button>
+        </div>
+        <div class="panel-label">Weather</div>
+        <div class="chips">
+          <button class="chip" data-weather="clear">☀️ Clear</button>
+          <button class="chip" data-weather="rain">🌧️ Rain</button>
+          <button class="chip" data-weather="thunder">⛈️ Storm</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAP -->
+    <section class="screen view hidden" data-view="map">
+      <header class="topbar">
+        <h1>World Map</h1>
+      </header>
+      <div class="dim-tabs" id="dim-tabs"></div>
+      <div class="map-wrap">
+        <canvas id="map-canvas"></canvas>
+        <div class="map-toasts" id="map-toasts"></div>
+        <div class="map-empty" id="map-empty">No players in this dimension</div>
+      </div>
+      <div class="map-legend" id="map-legend"></div>
+    </section>
+
+    <!-- CHAT -->
+    <section class="screen view hidden" data-view="chat">
+      <header class="topbar">
+        <h1>Chat</h1>
+        <span class="playing-count" id="playing-count">0 playing</span>
+      </header>
+      <div class="chat-feed" id="chat-feed"></div>
+      <form class="chat-input" id="chat-form">
+        <input id="chat-text" placeholder="Message the server…" autocomplete="off" />
+        <button class="btn btn-green" type="submit">Send</button>
+      </form>
+    </section>
+
+    <!-- CONSOLE -->
+    <section class="screen view hidden" data-view="console">
+      <header class="topbar">
+        <h1>Console</h1>
+      </header>
+      <div class="console-out" id="console-out"></div>
+      <form class="console-input" id="console-form">
+        <span class="prompt">/</span>
+        <input id="console-text" placeholder="time set day" autocomplete="off" autocapitalize="none" spellcheck="false" />
+        <button class="btn btn-green" type="submit">Run</button>
+      </form>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="screen view hidden" data-view="settings">
+      <header class="topbar"><h1>Settings</h1></header>
+      <div class="panel">
+        <div class="kv"><span>Connection</span><b id="set-conn">—</b></div>
+        <div class="kv"><span>RCON</span><b id="set-rcon">—</b></div>
+        <div class="kv"><span>Agent</span><b id="set-url" class="mono small">—</b></div>
+      </div>
+      <div class="panel">
+        <label>Agent address <input id="set-url-in" type="url" /></label>
+        <label>Access token <input id="set-token-in" type="password" /></label>
+        <button class="btn btn-green" id="set-save">Save & reconnect</button>
+        <button class="btn btn-ghost" id="set-logout">Forget this server</button>
+      </div>
+      <p class="muted center small">Minecraft Remote · companion app</p>
+    </section>
+
+    <!-- bottom nav -->
+    <nav class="tabbar">
+      <button class="tab active" data-view="home"><span>⌂</span>Home</button>
+      <button class="tab" data-view="map"><span>🗺</span>Map</button>
+      <button class="tab" data-view="chat"><span>💬</span>Chat</button>
+      <button class="tab" data-view="console"><span>⌨︎</span>Console</button>
+    </nav>
+  </main>
+
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

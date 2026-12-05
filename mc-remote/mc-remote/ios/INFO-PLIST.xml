@@ -1,0 +1,12 @@
+<!--
+  Paste these keys into your target's Info (Info.plist) in Xcode.
+  "Allow Arbitrary Loads" lets the app reach the agent over plain http on your LAN.
+  If you only connect via the https Cloudflare tunnel, you can omit the ATS block.
+-->
+<key>NSAppTransportSecurity</key>
+<dict>
+    <key>NSAllowsArbitraryLoads</key>
+    <true/>
+</dict>
+<key>NSLocalNetworkUsageDescription</key>
+<string>Connect to your Minecraft server running on your computer.</string>

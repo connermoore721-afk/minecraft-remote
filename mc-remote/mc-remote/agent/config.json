@@ -1,0 +1,19 @@
+{
+  "serverName": "Quiet Plains",
+  "publicAddress": "10.10.20.167:25565",
+
+  "minecraftDir": "E:\\Minecraft-Server",
+  "startCommand": "java -Xmx4G -Xms2G -jar server.jar nogui",
+
+  "rconHost": "127.0.0.1",
+  "rconPort": 25575,
+  "rconPassword": "2857sh",
+
+  "apiPort": 8765,
+  "apiToken": "7324a8f2d3ba6167953e8c9dc73fb748061734b69b072bec",
+
+  "pollIntervalMs": 3000,
+  "dimensions": ["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"],
+
+  "mapWorldName": "world"
+}
