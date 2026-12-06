@@ -120,31 +120,48 @@ class MapRenderer {
     }
   }
 
+  // Blocky, pixel-art style render: coarse cells, a limited vivid palette, and a
+  // terraced stepped shadow (lit from the NW) so elevation changes get that
+  // chunky "stair-step" 3D edge. Output is low-res on purpose so it stays blocky
+  // when the app scales it.
   _colorize(heights, dim, params) {
-    const rgba = Buffer.alloc(SIZE * SIZE * 4);
-    for (let py = 0; py < SIZE; py++) {
-      for (let px = 0; px < SIZE; px++) {
-        const i = py * SIZE + px;
-        const y = heights[i];
-        let col;
-        if (y === -32768) col = [8, 16, 8];
-        else col = baseColor(dim, y);
-        // simple hillshade from west + north neighbours
-        let shade = 1;
-        const wN = px > 0 ? heights[i - 1] : y;
-        const nN = py > 0 ? heights[i - SIZE] : y;
-        if (y !== -32768 && wN !== -32768 && nN !== -32768) {
-          const d = (y - wN) + (y - nN);
-          shade = Math.max(0.65, Math.min(1.35, 1 + d * 0.06));
+    const CELL = 4;                        // blocks per rendered pixel (chunky)
+    const N = Math.floor(SIZE / CELL);     // output image is N x N
+    const TERRACE = 4;                     // blocks per height step for the shadow
+    const rgba = Buffer.alloc(N * N * 4);
+
+    const at = (px, py, fb) => {
+      if (px < 0 || py < 0 || px >= SIZE || py >= SIZE) return fb;
+      const v = heights[py * SIZE + px];
+      return v === -32768 ? fb : v;
+    };
+    const lvl = (y) => Math.floor(y / TERRACE);
+
+    for (let gy = 0; gy < N; gy++) {
+      for (let gx = 0; gx < N; gx++) {
+        const sx = gx * CELL + (CELL >> 1), sy = gy * CELL + (CELL >> 1);
+        const y = heights[sy * SIZE + sx];
+        const o = (gy * N + gx) * 4;
+
+        if (y === -32768) { rgba[o] = 10; rgba[o + 1] = 16; rgba[o + 2] = 12; rgba[o + 3] = 255; continue; }
+
+        let col = baseColor(dim, y);
+
+        // Terraced blocky shading (skip water so it stays flat): compare this
+        // cell's height level with the neighbour toward the light (NW). A step up
+        // = lit edge, a step down = shadow edge -> chunky stair-step relief.
+        const isWater = !dim.endsWith('nether') && !dim.endsWith('end') && y <= 62;
+        if (!isWater) {
+          const nw = at(sx - CELL, sy - CELL, y);
+          const d = lvl(y) - lvl(nw);
+          if (d > 0) col = [col[0] * 1.22 + 10, col[1] * 1.22 + 10, col[2] * 1.22 + 10];
+          else if (d < 0) col = [col[0] * 0.66, col[1] * 0.66, col[2] * 0.66];
         }
-        const o = i * 4;
-        rgba[o] = clamp(col[0] * shade);
-        rgba[o + 1] = clamp(col[1] * shade);
-        rgba[o + 2] = clamp(col[2] * shade);
-        rgba[o + 3] = 255;
+
+        rgba[o] = clamp(col[0]); rgba[o + 1] = clamp(col[1]); rgba[o + 2] = clamp(col[2]); rgba[o + 3] = 255;
       }
     }
-    return encodePNG(SIZE, SIZE, rgba);
+    return encodePNG(N, N, rgba);
   }
 }
 
@@ -184,23 +201,27 @@ function unpack(longArr, bits) {
 }
 function clamp(v) { return Math.max(0, Math.min(255, Math.round(v))); }
 
+// Limited, vivid, pixel-art palette with hard bands — matches the blocky reference.
 function baseColor(dim, y) {
   if (dim.endsWith('nether')) {
-    const t = Math.max(0, Math.min(1, (y - 20) / 100));
-    return [110 + t * 90, 40 + t * 30, 30];
+    if (y <= 34) return [70, 20, 16];
+    if (y <= 70) return [150, 40, 28];
+    if (y <= 100) return [200, 80, 36];
+    return [235, 150, 70];
   }
   if (dim.endsWith('end')) {
-    if (y < 1) return [20, 16, 30];
-    return [200, 195, 150];
+    if (y < 2) return [18, 14, 28];
+    if (y <= 55) return [214, 206, 160];
+    return [236, 230, 198];
   }
   // overworld
-  if (y <= 58) return [28, 58, 130];
-  if (y <= 62) return [44, 86, 168];
-  if (y === 63) return [196, 180, 130];
-  if (y <= 74) return [86, 150, 62];
-  if (y <= 95) return [58, 118, 50];
-  if (y <= 120) return [120, 120, 120];
-  return [232, 236, 240];
+  if (y <= 48) return [24, 36, 150];    // deep water
+  if (y <= 62) return [40, 80, 230];    // water (vivid blue)
+  if (y <= 65) return [120, 120, 120];  // shore / stone (gray)
+  if (y <= 84) return [64, 190, 48];    // grass (vivid green)
+  if (y <= 104) return [120, 120, 120]; // stone (gray)
+  if (y <= 134) return [155, 155, 155]; // high stone
+  return [238, 242, 248];               // snow
 }
 
 module.exports = { MapRenderer, R };
